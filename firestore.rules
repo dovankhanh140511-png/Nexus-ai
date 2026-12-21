@@ -1,0 +1,263 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- Entity Validation Blueprints (No existing()/diff() inside helpers) ---
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'email', 'photoURL', 'preferredLanguage', 'preferredTheme', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'email', 'photoURL', 'preferredLanguage', 'preferredTheme', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 200
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.preferredLanguage is string && data.preferredLanguage in ['vi', 'en']
+        && data.preferredTheme is string && data.preferredTheme in ['dark', 'light']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConsentFlowPair(flowId, sourceApp, targetApp) {
+      return (flowId == 'nexus_to_forge' && sourceApp == 'nexus' && targetApp == 'forge')
+        || (flowId == 'forge_to_nexus' && sourceApp == 'forge' && targetApp == 'nexus')
+        || (flowId == 'athletix_to_nexus' && sourceApp == 'athletix' && targetApp == 'nexus')
+        || (flowId == 'athletix_to_forge' && sourceApp == 'athletix' && targetApp == 'forge');
+    }
+
+    function isValidConsent(data, userId, flowId) {
+      return data.keys().hasAll(['ownerId', 'flowId', 'sourceApp', 'targetApp', 'enabled', 'allowStructuredData', 'allowCitations', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'flowId', 'sourceApp', 'targetApp', 'enabled', 'allowStructuredData', 'allowCitations', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.flowId is string && data.flowId == flowId
+        && data.sourceApp is string && data.sourceApp in ['nexus', 'forge', 'athletix']
+        && data.targetApp is string && data.targetApp in ['nexus', 'forge']
+        && isValidConsentFlowPair(flowId, data.sourceApp, data.targetApp)
+        && data.enabled is bool
+        && data.allowStructuredData is bool
+        && data.allowCitations is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppConfig(data, userId, appId) {
+      return data.keys().hasAll(['ownerId', 'appId', 'appName', 'appUrl', 'lastStatus', 'lastCheckedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'appId', 'appName', 'appUrl', 'lastStatus', 'lastLatencyMs', 'lastCheckedAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.appId is string && data.appId == appId && data.appId in ['nexus', 'forge', 'athletix']
+        && data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 80
+        && data.appUrl is string && data.appUrl.size() <= 500
+        && (data.appUrl == '' || data.appUrl.matches('^https://.*'))
+        && data.lastStatus is string && data.lastStatus in ['unconfigured', 'online', 'unreachable', 'checking']
+        && (!('lastLatencyMs' in data) || data.lastLatencyMs == null || (data.lastLatencyMs is number && data.lastLatencyMs >= 0 && data.lastLatencyMs <= 60000))
+        && data.lastCheckedAt is string && data.lastCheckedAt.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPacketTypeForSource(sourceApp, packetType) {
+      return (sourceApp == 'athletix' && packetType in ['athletix_performance_report', 'athletix_training_report'])
+        || (sourceApp == 'nexus' && packetType in ['research_report', 'document_summary', 'comparison_matrix', 'decision_analysis'])
+        || (sourceApp == 'forge' && packetType in ['learning_material', 'research_report', 'document_summary']);
+    }
+
+    function isValidPacketMetadata(meta) {
+      return meta is map
+        && meta.keys().hasOnly(['sourceRecordId', 'depth', 'category', 'modelUsed', 'exportedByApp'])
+        && isOptString(meta, 'sourceRecordId', 128)
+        && isOptString(meta, 'depth', 32)
+        && isOptString(meta, 'category', 100)
+        && isOptString(meta, 'modelUsed', 80)
+        && isOptString(meta, 'exportedByApp', 32);
+    }
+
+    function isValidCitationsList(citations) {
+      return citations is list
+        && citations.size() <= 50
+        && (citations.size() == 0 || (
+          citations[0] is map
+          && citations[0].keys().hasOnly(['title', 'url', 'locationRef'])
+          && isOptString(citations[0], 'title', 300)
+          && isOptString(citations[0], 'url', 1000)
+          && isOptString(citations[0], 'locationRef', 120)
+        ));
+    }
+
+    function isValidSharedPacket(data, userId) {
+      return data.keys().hasAll(['ownerId', 'sourceApp', 'targetApp', 'packetType', 'forgeOutputHint', 'title', 'summary', 'contentMarkdown', 'citations', 'metadata', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'sourceApp', 'targetApp', 'packetType', 'forgeOutputHint', 'title', 'summary', 'contentMarkdown', 'citations', 'metadata', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.sourceApp is string && data.sourceApp in ['nexus', 'forge', 'athletix']
+        && data.targetApp is string && data.targetApp in ['nexus', 'forge']
+        && data.sourceApp != data.targetApp
+        && data.packetType is string && isValidPacketTypeForSource(data.sourceApp, data.packetType)
+        && data.forgeOutputHint is string && data.forgeOutputHint in ['none', 'report', 'slides', 'quiz', 'study_guide']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.summary is string && data.summary.size() <= 5000
+        && data.contentMarkdown is string && data.contentMarkdown.size() <= 50000
+        && isValidCitationsList(data.citations)
+        && isValidPacketMetadata(data.metadata)
+        && data.status is string && data.status in ['pending', 'accepted', 'rejected', 'revoked']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasActiveConsent(userId, sourceApp, targetApp) {
+      let flowId = sourceApp + '_to_' + targetApp;
+      return exists(/databases/$(database)/documents/users/$(userId)/consents/$(flowId))
+        && get(/databases/$(database)/documents/users/$(userId)/consents/$(flowId)).data.enabled == true;
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.keys().hasAll(['ownerId', 'action', 'sourceApp', 'targetApp', 'packetId', 'packetType', 'title', 'citationCount', 'detail', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'action', 'sourceApp', 'targetApp', 'packetId', 'packetType', 'title', 'citationCount', 'detail', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.action is string && data.action in ['consent_updated', 'packet_sent', 'packet_accepted', 'packet_rejected', 'packet_revoked', 'app_url_updated', 'profile_synced']
+        && data.sourceApp is string && data.sourceApp in ['nexus', 'forge', 'athletix', 'ecosystem']
+        && data.targetApp is string && data.targetApp in ['nexus', 'forge', 'athletix', 'ecosystem']
+        && data.packetId is string && data.packetId.size() <= 128
+        && data.packetType is string && data.packetType.size() <= 64
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.citationCount is number && data.citationCount >= 0 && data.citationCount <= 50
+        && data.detail is string && data.detail.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Match Blocks ---
+
+    // 1. Private Profile (PII isolated, owner-only)
+    match /users/{userId}/private/profile {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'preferredLanguage', 'preferredTheme', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Per-Direction Opt-In Data Sharing Consents
+    match /users/{userId}/consents/{flowId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(flowId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(flowId)
+        && isValidConsent(incoming(), userId, flowId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(flowId)
+        && isValidConsent(incoming(), userId, flowId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().flowId == existing().flowId
+        && incoming().sourceApp == existing().sourceApp
+        && incoming().targetApp == existing().targetApp
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'allowStructuredData', 'allowCitations', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 3. Ecosystem App Registry (Configured URLs & Last Verified Reachability)
+    match /users/{userId}/app_registry/{appId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(appId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(appId)
+        && isValidAppConfig(incoming(), userId, appId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(appId)
+        && isValidAppConfig(incoming(), userId, appId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().appId == existing().appId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['appName', 'appUrl', 'lastStatus', 'lastLatencyMs', 'lastCheckedAt', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 4. Shared Packets Mailbox (Consent-Gated Create + Terminal State Locking)
+    match /users/{userId}/shared_packets/{packetId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(packetId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(packetId)
+        && isValidSharedPacket(incoming(), userId)
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && hasActiveConsent(userId, incoming().sourceApp, incoming().targetApp);
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(packetId)
+        && isValidSharedPacket(incoming(), userId)
+        && existing().status == 'pending'
+        && incoming().status in ['accepted', 'rejected', 'revoked']
+        && incoming().ownerId == existing().ownerId
+        && incoming().sourceApp == existing().sourceApp
+        && incoming().targetApp == existing().targetApp
+        && incoming().packetType == existing().packetType
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 5. Immutable Append-Only Audit Log
+    match /users/{userId}/audit_logs/{logId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(logId)
+        && isValidAuditLog(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

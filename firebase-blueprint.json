@@ -1,0 +1,302 @@
+{
+  "entities": {
+    "SharedProfile": {
+      "title": "SharedProfile",
+      "description": "Private user identity and basic preference sync shared across NEXUS AI, FORGE AI, and ATHLETIX.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching path userId.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name synced across apps.",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email (PII isolated in private profile).",
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional avatar URL.",
+          "maxLength": 500
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["vi", "en"]
+        },
+        "preferredTheme": {
+          "type": "string",
+          "enum": ["dark", "light"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set once on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every change."
+        }
+      },
+      "required": ["ownerId", "displayName", "email", "photoURL", "preferredLanguage", "preferredTheme", "createdAt", "updatedAt"]
+    },
+    "SharingConsent": {
+      "title": "SharingConsent",
+      "description": "Explicit opt-in data sharing consent between a pair of ecosystem apps. Disabled by default.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "flowId": {
+          "type": "string",
+          "enum": ["nexus_to_forge", "forge_to_nexus", "athletix_to_nexus", "athletix_to_forge"]
+        },
+        "sourceApp": {
+          "type": "string",
+          "enum": ["nexus", "forge", "athletix"]
+        },
+        "targetApp": {
+          "type": "string",
+          "enum": ["nexus", "forge"]
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Must be explicitly true before any packet can be created for this flow."
+        },
+        "allowStructuredData": {
+          "type": "boolean"
+        },
+        "allowCitations": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "flowId", "sourceApp", "targetApp", "enabled", "allowStructuredData", "allowCitations", "createdAt", "updatedAt"]
+    },
+    "EcosystemAppConfig": {
+      "title": "EcosystemAppConfig",
+      "description": "User-configured URL and last verified reachability status for each independent app.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "appId": {
+          "type": "string",
+          "enum": ["nexus", "forge", "athletix"]
+        },
+        "appName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "appUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "lastStatus": {
+          "type": "string",
+          "enum": ["unconfigured", "online", "unreachable", "checking"]
+        },
+        "lastLatencyMs": {
+          "type": "number"
+        },
+        "lastCheckedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "appId", "appName", "appUrl", "lastStatus", "lastCheckedAt", "createdAt", "updatedAt"]
+    },
+    "SharedPacket": {
+      "title": "SharedPacket",
+      "description": "User-initiated data exchange packet between ecosystem apps preserving original citations. ATHLETIX AI Coach cannot be controlled via packets.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceApp": {
+          "type": "string",
+          "enum": ["nexus", "forge", "athletix"]
+        },
+        "targetApp": {
+          "type": "string",
+          "enum": ["nexus", "forge"]
+        },
+        "packetType": {
+          "type": "string",
+          "enum": [
+            "research_report",
+            "document_summary",
+            "comparison_matrix",
+            "decision_analysis",
+            "learning_material",
+            "athletix_performance_report",
+            "athletix_training_report"
+          ]
+        },
+        "forgeOutputHint": {
+          "type": "string",
+          "enum": ["none", "report", "slides", "quiz", "study_guide"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "contentMarkdown": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "citations": {
+          "type": "array",
+          "description": "Bounded list (max 50) of citation maps containing title, url, and locationRef."
+        },
+        "metadata": {
+          "type": "object",
+          "description": "Bounded metadata map (sourceRecordId, depth, category, modelUsed, exportedByApp)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "rejected", "revoked"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "sourceApp",
+        "targetApp",
+        "packetType",
+        "forgeOutputHint",
+        "title",
+        "summary",
+        "contentMarkdown",
+        "citations",
+        "metadata",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IntegrationAuditLog": {
+      "title": "IntegrationAuditLog",
+      "description": "Append-only audit trail recording consent changes, data sends, acceptances, rejections, and revocations.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "consent_updated",
+            "packet_sent",
+            "packet_accepted",
+            "packet_rejected",
+            "packet_revoked",
+            "app_url_updated",
+            "profile_synced"
+          ]
+        },
+        "sourceApp": {
+          "type": "string",
+          "enum": ["nexus", "forge", "athletix", "ecosystem"]
+        },
+        "targetApp": {
+          "type": "string",
+          "enum": ["nexus", "forge", "athletix", "ecosystem"]
+        },
+        "packetId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "packetType": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "citationCount": {
+          "type": "number"
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "action", "sourceApp", "targetApp", "packetId", "packetType", "title", "citationCount", "detail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/profile": {
+      "schema": { "$ref": "#/entities/SharedProfile" },
+      "description": "Owner-only private profile document storing synced basic identity and preferences."
+    },
+    "/users/{userId}/consents/{flowId}": {
+      "schema": { "$ref": "#/entities/SharingConsent" },
+      "description": "Per-direction opt-in data sharing permissions managed strictly by the owner."
+    },
+    "/users/{userId}/app_registry/{appId}": {
+      "schema": { "$ref": "#/entities/EcosystemAppConfig" },
+      "description": "Owner-configured URLs and reachability status for NEXUS AI, FORGE AI, and ATHLETIX."
+    },
+    "/users/{userId}/shared_packets/{packetId}": {
+      "schema": { "$ref": "#/entities/SharedPacket" },
+      "description": "Shared packet exchange mailbox enforcing active consent on create and terminal status locking."
+    },
+    "/users/{userId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/IntegrationAuditLog" },
+      "description": "Immutable append-only sharing and consent audit history."
+    }
+  }
+}

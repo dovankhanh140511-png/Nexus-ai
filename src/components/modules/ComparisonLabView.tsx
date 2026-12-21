@@ -1,5 +1,6 @@
-import { BookmarkPlus, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { BookmarkPlus, Layers, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useEcosystem } from '../../context/EcosystemContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { runCompareApi, type ApiErrorWithAttempts } from '../../services/apiClient';
 import { createId } from '../../services/storage';
@@ -25,6 +26,7 @@ export function ComparisonLabView() {
     recordUsage,
     notify,
   } = useWorkspace();
+  const { openSendToForge } = useEcosystem();
 
   const [category, setCategory] = useState<string>(t.compare.categories[0]);
   const [subjects, setSubjects] = useState<string[]>(['', '']);
@@ -372,25 +374,48 @@ export function ComparisonLabView() {
                   </p>
                 </div>
 
-                <ExportMenu
-                  filename={activeComp.title.slice(0, 48)}
-                  title={activeComp.title}
-                  markdown={buildMarkdown(activeComp)}
-                  docxSections={[
-                    {
-                      heading: t.compare.weightedScore,
-                      bullets: weightedTotals.map((w, idx) => `#${idx + 1} ${w.subject}: ${w.score}/10`),
-                    },
-                    {
-                      heading: t.compare.recommendationTitle,
-                      paragraphs: [
-                        `${t.compare.bestOverall}: ${activeComp.recommendation.bestOverall}`,
-                        `${t.compare.bestValue}: ${activeComp.recommendation.bestValue}`,
-                        activeComp.recommendation.summary,
-                      ],
-                    },
-                  ]}
-                />
+                <div className="no-print flex items-center gap-2 shrink-0 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openSendToForge({
+                        packetType: 'comparison_matrix',
+                        title: activeComp.title,
+                        summary: activeComp.recommendation.summary.slice(0, 1200),
+                        contentMarkdown: buildMarkdown(activeComp),
+                        citations: [],
+                        metadata: {
+                          sourceRecordId: activeComp.id,
+                          category: activeComp.category,
+                          modelUsed: activeComp.modelUsed,
+                        },
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-500/20 transition-colors whitespace-nowrap"
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    <span>{t.ecosystem.sendToForge}</span>
+                  </button>
+                  <ExportMenu
+                    filename={activeComp.title.slice(0, 48)}
+                    title={activeComp.title}
+                    markdown={buildMarkdown(activeComp)}
+                    docxSections={[
+                      {
+                        heading: t.compare.weightedScore,
+                        bullets: weightedTotals.map((w, idx) => `#${idx + 1} ${w.subject}: ${w.score}/10`),
+                      },
+                      {
+                        heading: t.compare.recommendationTitle,
+                        paragraphs: [
+                          `${t.compare.bestOverall}: ${activeComp.recommendation.bestOverall}`,
+                          `${t.compare.bestValue}: ${activeComp.recommendation.bestValue}`,
+                          activeComp.recommendation.summary,
+                        ],
+                      },
+                    ]}
+                  />
+                </div>
               </div>
 
               <div className="no-print flex flex-wrap items-center gap-2.5">

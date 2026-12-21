@@ -1,5 +1,6 @@
-import { AlertCircle, BookmarkPlus, Plus, Scale, Trash2, X } from 'lucide-react';
+import { AlertCircle, BookmarkPlus, Layers, Plus, Scale, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useEcosystem } from '../../context/EcosystemContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { runDecisionApi, type ApiErrorWithAttempts } from '../../services/apiClient';
 import { createId } from '../../services/storage';
@@ -25,6 +26,7 @@ export function DecisionIntelligenceView() {
     recordUsage,
     notify,
   } = useWorkspace();
+  const { openSendToForge } = useEcosystem();
 
   const [problem, setProblem] = useState('');
   const [goalsText, setGoalsText] = useState('');
@@ -346,25 +348,47 @@ export function DecisionIntelligenceView() {
                   </p>
                 </div>
 
-                <ExportMenu
-                  filename={activeDecision.problem.slice(0, 48)}
-                  title={activeDecision.problem}
-                  markdown={buildMarkdown(activeDecision)}
-                  docxSections={[
-                    {
-                      heading: t.decision.recommendationTitle,
-                      paragraphs: [
-                        `${activeDecision.recommendation.chosenOption} (${activeDecision.confidencePercent}%)`,
-                        activeDecision.recommendation.rationale,
-                      ],
-                      bullets: activeDecision.recommendation.actionSteps,
-                    },
-                    {
-                      heading: t.decision.missingInfoTitle,
-                      bullets: activeDecision.missingInformation,
-                    },
-                  ]}
-                />
+                <div className="no-print flex items-center gap-2 shrink-0 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openSendToForge({
+                        packetType: 'decision_analysis',
+                        title: activeDecision.problem,
+                        summary: `${activeDecision.recommendation.chosenOption} (${activeDecision.confidencePercent}%): ${activeDecision.recommendation.rationale}`.slice(0, 1200),
+                        contentMarkdown: buildMarkdown(activeDecision),
+                        citations: [],
+                        metadata: {
+                          sourceRecordId: activeDecision.id,
+                          modelUsed: activeDecision.modelUsed,
+                        },
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-500/20 transition-colors whitespace-nowrap"
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    <span>{t.ecosystem.sendToForge}</span>
+                  </button>
+                  <ExportMenu
+                    filename={activeDecision.problem.slice(0, 48)}
+                    title={activeDecision.problem}
+                    markdown={buildMarkdown(activeDecision)}
+                    docxSections={[
+                      {
+                        heading: t.decision.recommendationTitle,
+                        paragraphs: [
+                          `${activeDecision.recommendation.chosenOption} (${activeDecision.confidencePercent}%)`,
+                          activeDecision.recommendation.rationale,
+                        ],
+                        bullets: activeDecision.recommendation.actionSteps,
+                      },
+                      {
+                        heading: t.decision.missingInfoTitle,
+                        bullets: activeDecision.missingInformation,
+                      },
+                    ]}
+                  />
+                </div>
               </div>
 
               <div className="no-print flex flex-wrap items-center gap-2.5">

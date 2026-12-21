@@ -92,7 +92,8 @@ export type ModuleId =
   | 'documents'
   | 'decision'
   | 'knowledge'
-  | 'projects';
+  | 'projects'
+  | 'ecosystem';
 
 export interface ProjectTask {
   id: string;

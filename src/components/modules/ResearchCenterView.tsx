@@ -3,6 +3,7 @@ import {
   Compass,
   ExternalLink,
   Globe,
+  Layers,
   ListChecks,
   Plus,
   Save,
@@ -10,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useEcosystem } from '../../context/EcosystemContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { generateSubQuestions, runResearchApi, type ApiErrorWithAttempts } from '../../services/apiClient';
 import { createId } from '../../services/storage';
@@ -38,6 +40,7 @@ export function ResearchCenterView() {
     recordUsage,
     notify,
   } = useWorkspace();
+  const { openSendToForge } = useEcosystem();
 
   const [topic, setTopic] = useState('');
   const [depth, setDepth] = useState<ResearchDepth>('standard');
@@ -469,26 +472,49 @@ export function ResearchCenterView() {
                   </p>
                 </div>
 
-                <ExportMenu
-                  filename={activeReport.topic.slice(0, 48)}
-                  title={activeReport.topic}
-                  markdown={activeReport.markdownContent}
-                  docxSections={[
-                    { heading: t.research.tabs.overview, paragraphs: [activeReport.overview] },
-                    { heading: t.research.tabs.facts, bullets: activeReport.facts },
-                    { heading: t.research.tabs.inferences, bullets: activeReport.inferences },
-                    { heading: t.research.tabs.hypotheses, bullets: activeReport.hypotheses },
-                    { heading: t.research.tabs.synthesis, paragraphs: [activeReport.synthesis] },
-                    ...(activeReport.sources.length > 0
-                      ? [
-                          {
-                            heading: t.research.tabs.sources,
-                            bullets: activeReport.sources.map((s) => `${s.title}: ${s.url}`),
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
+                <div className="no-print flex items-center gap-2 shrink-0 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openSendToForge({
+                        packetType: 'research_report',
+                        title: activeReport.topic,
+                        summary: activeReport.overview.slice(0, 1200),
+                        contentMarkdown: activeReport.markdownContent,
+                        citations: activeReport.sources.map((s) => ({ title: s.title, url: s.url })),
+                        metadata: {
+                          sourceRecordId: activeReport.id,
+                          depth: activeReport.depth,
+                          modelUsed: activeReport.modelUsed,
+                        },
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-500/20 transition-colors whitespace-nowrap"
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    <span>{t.ecosystem.sendToForge}</span>
+                  </button>
+                  <ExportMenu
+                    filename={activeReport.topic.slice(0, 48)}
+                    title={activeReport.topic}
+                    markdown={activeReport.markdownContent}
+                    docxSections={[
+                      { heading: t.research.tabs.overview, paragraphs: [activeReport.overview] },
+                      { heading: t.research.tabs.facts, bullets: activeReport.facts },
+                      { heading: t.research.tabs.inferences, bullets: activeReport.inferences },
+                      { heading: t.research.tabs.hypotheses, bullets: activeReport.hypotheses },
+                      { heading: t.research.tabs.synthesis, paragraphs: [activeReport.synthesis] },
+                      ...(activeReport.sources.length > 0
+                        ? [
+                            {
+                              heading: t.research.tabs.sources,
+                              bullets: activeReport.sources.map((s) => `${s.title}: ${s.url}`),
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
+                </div>
               </div>
 
               {/* Project Linking + Save to Knowledge */}

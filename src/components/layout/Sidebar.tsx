@@ -4,14 +4,17 @@ import {
   FileSearch,
   FolderKanban,
   LayoutDashboard,
+  Network,
   Scale,
   Settings,
   SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
+import { useEcosystem } from '../../context/EcosystemContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import type { ModuleId } from '../../types/nexus';
+import { AppSwitcher } from '../ecosystem/AppSwitcher';
 
 interface SidebarProps {
   mobileOpen: boolean;
@@ -21,8 +24,9 @@ interface SidebarProps {
 
 export function Sidebar({ mobileOpen, onCloseMobile, onOpenSettings }: SidebarProps) {
   const { activeModule, navigateToItem, t, trashItems } = useWorkspace();
+  const { pendingInboxCount } = useEcosystem();
 
-  const navItems: Array<{ id: ModuleId; label: string; icon: typeof LayoutDashboard }> = [
+  const navItems: Array<{ id: ModuleId; label: string; icon: typeof LayoutDashboard; badge?: number }> = [
     { id: 'dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
     { id: 'research', label: t.nav.research, icon: Compass },
     { id: 'compare', label: t.nav.compare, icon: SlidersHorizontal },
@@ -30,6 +34,7 @@ export function Sidebar({ mobileOpen, onCloseMobile, onOpenSettings }: SidebarPr
     { id: 'decision', label: t.nav.decision, icon: Scale },
     { id: 'knowledge', label: t.nav.knowledge, icon: BookOpen },
     { id: 'projects', label: t.nav.projects, icon: FolderKanban },
+    { id: 'ecosystem', label: t.nav.ecosystem, icon: Network, badge: pendingInboxCount },
   ];
 
   const handleNav = (id: ModuleId) => {
@@ -64,6 +69,9 @@ export function Sidebar({ mobileOpen, onCloseMobile, onOpenSettings }: SidebarPr
         </button>
       </div>
 
+      {/* Unified Ecosystem App Switcher */}
+      <AppSwitcher onOpenEcosystem={() => handleNav('ecosystem')} />
+
       {/* Primary Module Links */}
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
         {navItems.map((item) => {
@@ -74,14 +82,21 @@ export function Sidebar({ mobileOpen, onCloseMobile, onOpenSettings }: SidebarPr
               key={item.id}
               type="button"
               onClick={() => handleNav(item.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-150 whitespace-nowrap ${
+              className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-150 whitespace-nowrap ${
                 active
                   ? 'bg-cyan-50 text-cyan-700 dark:bg-cyan-500/12 dark:text-cyan-300'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800/60'
               }`}
             >
-              <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-cyan-600 dark:text-cyan-400' : ''}`} />
-              <span className="truncate">{item.label}</span>
+              <span className="flex items-center gap-3 min-w-0">
+                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-cyan-600 dark:text-cyan-400' : ''}`} />
+                <span className="truncate">{item.label}</span>
+              </span>
+              {typeof item.badge === 'number' && item.badge > 0 && (
+                <span className="font-mono tabular-nums text-[10px] px-1.5 py-0.5 rounded bg-cyan-600 text-white shrink-0">
+                  {item.badge}
+                </span>
+              )}
             </button>
           );
         })}

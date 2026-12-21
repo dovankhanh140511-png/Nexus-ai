@@ -34,6 +34,7 @@ import {
   type RoutingAttempt,
   type RoutingMeta,
 } from './server/modelRouter.ts';
+import { pingEcosystemApp } from './server/ecosystemPing.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1410,6 +1411,13 @@ Be analytical, evidence-oriented, and concise. Never fabricate citations or pret
         res.end();
       }
     }
+  });
+
+  // 10. Ecosystem App Reachability Check (SSRF-safe HTTPS-only ping)
+  app.post('/api/ecosystem/ping', async (req: Request, res: Response) => {
+    const rawUrl = typeof req.body?.url === 'string' ? req.body.url : '';
+    const { httpStatus, body } = await pingEcosystemApp(rawUrl);
+    res.status(httpStatus).json(body);
   });
 
   // Vite dev middleware vs static production serving

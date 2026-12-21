@@ -3,14 +3,18 @@ import { GlobalSearchModal } from './components/layout/GlobalSearchModal';
 import { SettingsTrashModal } from './components/layout/SettingsTrashModal';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopHeader } from './components/layout/TopHeader';
+import { SendToForgeModal } from './components/ecosystem/SendToForgeModal';
 import { ComparisonLabView } from './components/modules/ComparisonLabView';
 import { DashboardView } from './components/modules/DashboardView';
 import { DecisionIntelligenceView } from './components/modules/DecisionIntelligenceView';
 import { DocumentIntelligenceView } from './components/modules/DocumentIntelligenceView';
+import { EcosystemHubView } from './components/modules/EcosystemHubView';
 import { KnowledgeBaseView } from './components/modules/KnowledgeBaseView';
 import { ProjectWorkspaceView } from './components/modules/ProjectWorkspaceView';
 import { ResearchCenterView } from './components/modules/ResearchCenterView';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { ToastContainer } from './components/ui/ToastContainer';
+import { EcosystemProvider } from './context/EcosystemContext';
 import { WorkspaceProvider, useWorkspace } from './context/WorkspaceContext';
 
 function NexusShell() {
@@ -62,10 +66,12 @@ function NexusShell() {
           {activeModule === 'decision' && <DecisionIntelligenceView />}
           {activeModule === 'knowledge' && <KnowledgeBaseView />}
           {activeModule === 'projects' && <ProjectWorkspaceView />}
+          {activeModule === 'ecosystem' && <EcosystemHubView />}
         </main>
       </div>
 
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <SendToForgeModal />
       <SettingsTrashModal
         open={settingsOpen}
         activeTab={settingsTab}
@@ -79,8 +85,12 @@ function NexusShell() {
 
 export default function App() {
   return (
-    <WorkspaceProvider>
-      <NexusShell />
-    </WorkspaceProvider>
+    <ErrorBoundary>
+      <WorkspaceProvider>
+        <EcosystemProvider>
+          <NexusShell />
+        </EcosystemProvider>
+      </WorkspaceProvider>
+    </ErrorBoundary>
   );
 }

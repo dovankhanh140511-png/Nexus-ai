@@ -1,5 +1,6 @@
-import { BookmarkPlus, FileSearch, Send, Trash2, Upload } from 'lucide-react';
+import { BookmarkPlus, FileSearch, Layers, Send, Trash2, Upload } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
+import { useEcosystem } from '../../context/EcosystemContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { askDocumentsApi, uploadDocumentApi, type ApiErrorWithAttempts } from '../../services/apiClient';
 import { createId } from '../../services/storage';
@@ -26,6 +27,7 @@ export function DocumentIntelligenceView() {
     recordUsage,
     notify,
   } = useWorkspace();
+  const { openSendToForge } = useEcosystem();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -372,18 +374,43 @@ export function DocumentIntelligenceView() {
                   </p>
                 </div>
 
-                <ExportMenu
-                  filename={`summary-${activeDoc.fileName}`}
-                  title={activeDoc.fileName}
-                  markdown={`# ${activeDoc.fileName}\n\n## ${t.documents.summaryTitle}\n${activeDoc.summary}\n\n## ${t.documents.findingsTitle}\n${activeDoc.keyFindings.map((f) => `- [${f.locationRef}] ${f.point}`).join('\n')}`}
-                  docxSections={[
-                    { heading: t.documents.summaryTitle, paragraphs: [activeDoc.summary] },
-                    {
-                      heading: t.documents.findingsTitle,
-                      bullets: activeDoc.keyFindings.map((f) => `[${f.locationRef}] ${f.point}`),
-                    },
-                  ]}
-                />
+                <div className="no-print flex items-center gap-2 shrink-0 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openSendToForge({
+                        packetType: 'document_summary',
+                        title: activeDoc.fileName,
+                        summary: activeDoc.summary.slice(0, 1200),
+                        contentMarkdown: `# ${activeDoc.fileName}\n\n## ${t.documents.summaryTitle}\n${activeDoc.summary}\n\n## ${t.documents.findingsTitle}\n${activeDoc.keyFindings.map((f) => `- [${f.locationRef}] ${f.point}`).join('\n')}`,
+                        citations: activeDoc.keyFindings.map((f) => ({
+                          title: f.point.slice(0, 120),
+                          locationRef: `${activeDoc.fileName} · ${f.locationRef}`,
+                        })),
+                        metadata: {
+                          sourceRecordId: activeDoc.id,
+                          modelUsed: activeDoc.modelUsed,
+                        },
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-500/20 transition-colors whitespace-nowrap"
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    <span>{t.ecosystem.sendToForge}</span>
+                  </button>
+                  <ExportMenu
+                    filename={`summary-${activeDoc.fileName}`}
+                    title={activeDoc.fileName}
+                    markdown={`# ${activeDoc.fileName}\n\n## ${t.documents.summaryTitle}\n${activeDoc.summary}\n\n## ${t.documents.findingsTitle}\n${activeDoc.keyFindings.map((f) => `- [${f.locationRef}] ${f.point}`).join('\n')}`}
+                    docxSections={[
+                      { heading: t.documents.summaryTitle, paragraphs: [activeDoc.summary] },
+                      {
+                        heading: t.documents.findingsTitle,
+                        bullets: activeDoc.keyFindings.map((f) => `[${f.locationRef}] ${f.point}`),
+                      },
+                    ]}
+                  />
+                </div>
               </div>
 
               <div className="no-print flex flex-wrap items-center gap-2.5">
