@@ -1,0 +1,6 @@
+{
+  "name": "NEXUS AI — Intelligent Research & Decision Platform",
+  "description": "Nền tảng nghiên cứu thông minh, so sánh đa tiêu chí, phân tích tài liệu, ra quyết định dựa trên bằng chứng và quản lý kho kiến thức cá nhân.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
