@@ -18,7 +18,9 @@ export function resolveModel(requested?: string): GeminiModelId {
   return getDefaultModel();
 }
 
-export function isAiConfigured(): boolean {
+export function isAiConfigured(req?: { header?: (name: string) => string | undefined }): boolean {
+  const headerKey = (req?.header?.('x-gemini-api-key') || '').trim();
+  if (headerKey.length > 0) return true;
   const key = (process.env.GEMINI_API_KEY || '').trim();
   return key.length > 0 && key !== 'MY_GEMINI_API_KEY';
 }
@@ -26,14 +28,16 @@ export function isAiConfigured(): boolean {
 let cachedClient: GoogleGenAI | null = null;
 let cachedKey: string | undefined;
 
-export function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+export function getGeminiClient(req?: { header?: (name: string) => string | undefined }): GoogleGenAI {
+  const headerKey = req?.header?.('x-gemini-api-key')?.trim();
+  const envKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = headerKey || (envKey && envKey !== 'MY_GEMINI_API_KEY' ? envKey : '');
+  if (!apiKey) {
     throw new AiServiceError(
       'API_KEY_MISSING',
-      400,
-      'Chưa cấu hình GEMINI_API_KEY trên máy chủ. Vui lòng thiết lập key trong Settings > Secrets.',
-      'GEMINI_API_KEY is not configured on the server. Please add it in Settings > Secrets.'
+      401,
+      'Chưa cấu hình GEMINI_API_KEY. Vui lòng nhập API Key (BYOK) trong Cài đặt > AI Router hoặc cấu hình trên máy chủ.',
+      'GEMINI_API_KEY is not configured. Please enter your API Key (BYOK) in Settings > AI Router or configure it on the server.'
     );
   }
   if (!cachedClient || cachedKey !== apiKey) {

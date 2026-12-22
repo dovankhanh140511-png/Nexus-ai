@@ -8,6 +8,8 @@ import type {
   RoutingMeta,
 } from '../types/nexus';
 
+import { getByokHeaders } from './byok';
+
 export interface ApiErrorWithAttempts extends Error {
   status?: number;
   attempts?: RoutingAttempt[];
@@ -28,7 +30,7 @@ async function handleJsonResponse<T>(res: Response): Promise<T> {
 }
 
 export async function fetchHealth(): Promise<HealthStatus> {
-  const res = await fetch('/api/health');
+  const res = await fetch('/api/health', { headers: { ...getByokHeaders() } });
   return handleJsonResponse<HealthStatus>(res);
 }
 
@@ -38,7 +40,7 @@ export async function fetchModels(): Promise<{
   models: ModelRegistryEntry[];
   timestamp: string;
 }> {
-  const res = await fetch('/api/ai/models');
+  const res = await fetch('/api/ai/models', { headers: { ...getByokHeaders() } });
   return handleJsonResponse(res);
 }
 
@@ -53,7 +55,7 @@ export async function probeModelsApi(params: {
 }> {
   const res = await fetch('/api/ai/models/probe', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getByokHeaders() },
     body: JSON.stringify(params),
   });
   return handleJsonResponse(res);
@@ -68,7 +70,7 @@ export async function generateSubQuestions(params: {
 }): Promise<{ subQuestions: string[]; model?: string; routingMeta?: RoutingMeta }> {
   const res = await fetch('/api/ai/research/subquestions', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getByokHeaders() },
     body: JSON.stringify(params),
   });
   return handleJsonResponse(res);
@@ -95,7 +97,7 @@ export async function runResearchApi(params: {
 }> {
   const res = await fetch('/api/ai/research', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getByokHeaders() },
     body: JSON.stringify(params),
   });
   return handleJsonResponse(res);
@@ -133,7 +135,7 @@ export async function runCompareApi(params: {
 }> {
   const res = await fetch('/api/ai/compare', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getByokHeaders() },
     body: JSON.stringify(params),
   });
   return handleJsonResponse(res);
@@ -164,6 +166,7 @@ export async function uploadDocumentApi(params: {
 
   const res = await fetch('/api/ai/documents/extract', {
     method: 'POST',
+    headers: { ...getByokHeaders() },
     body: form,
   });
   return handleJsonResponse(res);
@@ -184,7 +187,7 @@ export async function askDocumentsApi(params: {
 }> {
   const res = await fetch('/api/ai/documents/ask', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getByokHeaders() },
     body: JSON.stringify(params),
   });
   return handleJsonResponse(res);
@@ -225,7 +228,7 @@ export async function runDecisionApi(params: {
 }> {
   const res = await fetch('/api/ai/decision', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getByokHeaders() },
     body: JSON.stringify(params),
   });
   return handleJsonResponse(res);
@@ -246,7 +249,7 @@ export async function askKnowledgeApi(params: {
 }> {
   const res = await fetch('/api/ai/knowledge/ask', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getByokHeaders() },
     body: JSON.stringify(params),
   });
   return handleJsonResponse(res);
@@ -265,7 +268,7 @@ export async function streamChatApi(
 ): Promise<{ model?: string; routingMeta?: RoutingMeta }> {
   const res = await fetch('/api/ai/chat/stream', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getByokHeaders() },
     body: JSON.stringify(params),
   });
 

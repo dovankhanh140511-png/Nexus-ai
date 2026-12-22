@@ -4,16 +4,22 @@ import {
   ArrowUp,
   CheckCircle2,
   Download,
+  Eye,
+  EyeOff,
+  KeyRound,
   Loader2,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
   Star,
   Trash2,
   Upload,
   X,
+  XCircle,
 } from 'lucide-react';
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { FALLBACK_MODEL_LABELS, useWorkspace } from '../../context/WorkspaceContext';
+import { getStoredByokKey, setStoredByokKey, testByokKey } from '../../services/byok';
 import { exportWorkspaceBackup, importWorkspaceBackup, type WorkspaceBackup } from '../../services/storage';
 import type { GeminiModelId, ModelAvailabilityStatus, ModelRegistryEntry } from '../../types/nexus';
 
@@ -66,6 +72,94 @@ export function SettingsTrashModal({ open, activeTab, onChangeTab, onClose }: Se
   } = useWorkspace();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [savedByokKey, setSavedByokKey] = useState<string>(() => getStoredByokKey());
+  const [byokInput, setByokInput] = useState<string>(() => getStoredByokKey());
+  const [showByokKey, setShowByokKey] = useState(false);
+  const [testingByok, setTestingByok] = useState(false);
+  const [byokTestResult, setByokTestResult] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
+  const handleSaveByok = () => {
+    const trimmed = byokInput.trim();
+    setStoredByokKey(trimmed);
+    setSavedByokKey(trimmed);
+    setByokInput(trimmed);
+    setByokTestResult(null);
+    if (trimmed) {
+      notify(
+        language === 'vi'
+          ? 'Đã lưu Gemini API Key cá nhân (BYOK) trên trình duyệt.'
+          : 'Saved personal Gemini API Key (BYOK) in browser.',
+        'success'
+      );
+    } else {
+      notify(
+        language === 'vi'
+          ? 'Đã xóa key cá nhân. Hệ thống sẽ dùng key mặc định của máy chủ.'
+          : 'Cleared personal key. Using server default key.',
+        'info'
+      );
+    }
+  };
+
+  const handleClearByok = () => {
+    setStoredByokKey('');
+    setSavedByokKey('');
+    setByokInput('');
+    setByokTestResult(null);
+    notify(
+      language === 'vi' ? 'Đã xóa Gemini API Key cá nhân.' : 'Cleared personal Gemini API Key.',
+      'info'
+    );
+  };
+
+  const handleTestByok = async () => {
+    const candidate = byokInput.trim();
+    if (!candidate) {
+      setByokTestResult({
+        ok: false,
+        message:
+          language === 'vi'
+            ? 'Vui lòng nhập API Key trước khi kiểm tra.'
+            : 'Please enter an API Key before testing.',
+      });
+      return;
+    }
+    setTestingByok(true);
+    setByokTestResult(null);
+    try {
+      const res = await testByokKey(candidate, language);
+      if (res.ok) {
+        setByokTestResult({
+          ok: true,
+          message:
+            language === 'vi'
+              ? `Key hoạt động tốt (${res.model ?? 'Gemini'}, ${res.latencyMs ?? 0} ms).`
+              : `Key is valid (${res.model ?? 'Gemini'}, ${res.latencyMs ?? 0} ms).`,
+        });
+      } else {
+        setByokTestResult({
+          ok: false,
+          message: res.error || (language === 'vi' ? 'Key không hợp lệ.' : 'Invalid API Key.'),
+        });
+      }
+    } catch (err) {
+      setByokTestResult({
+        ok: false,
+        message:
+          err instanceof Error
+            ? err.message
+            : language === 'vi'
+              ? 'Không thể kiểm tra API Key.'
+              : 'Unable to test API Key.',
+      });
+    } finally {
+      setTestingByok(false);
+    }
+  };
 
   const orderedEntries = useMemo(() => {
     const map = new Map<GeminiModelId, ModelRegistryEntry>();
@@ -352,6 +446,114 @@ export function SettingsTrashModal({ open, activeTab, onChangeTab, onClose }: Se
         {/* AI Router Settings Tab */}
         {activeTab === 'ai' && (
           <div className="p-5 space-y-5 overflow-y-auto">
+            {/* BYOK - Personal Gemini API Key */}
+            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <KeyRound className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+                    {language === 'vi' ? 'BYOK — Gemini API Key cá nhân' : 'BYOK — Personal Gemini API Key'}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {language === 'vi'
+                      ? 'Key chỉ lưu trong localStorage của trình duyệt và gửi qua header cho các yêu cầu AI; nếu để trống, hệ thống sẽ dùng key mặc định trên máy chủ.'
+                      : 'Stored only in this browser’s localStorage and sent via header for AI requests; falls back to the server key when empty.'}
+                  </p>
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0 ${
+                    savedByokKey
+                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                      : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-slate-700'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  {savedByokKey
+                    ? language === 'vi'
+                      ? 'Đang dùng Key cá nhân (BYOK)'
+                      : 'Using personal key (BYOK)'
+                    : language === 'vi'
+                      ? 'Đang dùng Key mặc định hệ thống'
+                      : 'Using server default key'}
+                </span>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <input
+                    type={showByokKey ? 'text' : 'password'}
+                    value={byokInput}
+                    onChange={(e) => {
+                      setByokInput(e.target.value);
+                      if (byokTestResult) setByokTestResult(null);
+                    }}
+                    placeholder={
+                      language === 'vi'
+                        ? 'AIzaSy... (Nhập Gemini API Key của bạn)'
+                        : 'AIzaSy... (Enter your Gemini API Key)'
+                    }
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="w-full h-9 pl-3 pr-9 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowByokKey((v) => !v)}
+                    title={showByokKey ? (language === 'vi' ? 'Ẩn Key' : 'Hide Key') : language === 'vi' ? 'Hiện Key' : 'Show Key'}
+                    aria-label={showByokKey ? 'Hide API Key' : 'Show API Key'}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  >
+                    {showByokKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleSaveByok}
+                    className="h-9 px-3.5 rounded-lg text-xs font-medium bg-cyan-600 hover:bg-cyan-700 text-white whitespace-nowrap"
+                  >
+                    {language === 'vi' ? 'Lưu Key' : 'Save Key'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleTestByok()}
+                    disabled={testingByok || !byokInput.trim()}
+                    className="h-9 px-3 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    {testingByok && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    Test Key
+                  </button>
+                  {(savedByokKey || byokInput) && (
+                    <button
+                      type="button"
+                      onClick={handleClearByok}
+                      className="h-9 px-2.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30 hover:bg-rose-500/10 whitespace-nowrap"
+                    >
+                      {language === 'vi' ? 'Xóa' : 'Clear'}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {byokTestResult && (
+                <div
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs ${
+                    byokTestResult.ok
+                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20'
+                      : 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20'
+                  }`}
+                >
+                  {byokTestResult.ok ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <XCircle className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>{byokTestResult.message}</span>
+                </div>
+              )}
+            </div>
+
             {/* Summary Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
